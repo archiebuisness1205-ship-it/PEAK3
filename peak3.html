@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peak</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: #eee; margin: 0; padding: 0; }
+    header { background: #222; padding: 20px; text-align: center; font-size: 2em; font-weight: bold; }
+    .container { padding: 20px; max-width: 600px; margin: auto; }
+    .section { background: #222; padding: 15px; margin-bottom: 20px; border-radius: 10px; }
+    label { display: block; margin-top: 10px; }
+    input[type="number"], input[type="text"] { width: 100%; padding: 5px; margin-top: 5px; }
+    button { padding: 10px 20px; margin-top: 10px; cursor: pointer; border: none; border-radius: 5px; background: #0f9; color: #111; font-weight: bold; }
+    .stats, .badges { display: flex; justify-content: space-between; flex-wrap: wrap; }
+    .stat, .badge { background: #333; padding: 10px; margin: 5px; border-radius: 5px; flex: 1 0 45%; text-align: center; }
+    canvas { background: #222; margin-top: 10px; border-radius: 10px; }
+  </style>
+</head>
+<body>
+
+<header>Peak</header>
+<div class="container">
+
+  <!-- Player Card / Stats -->
+  <div class="section">
+    <h2>Player Card</h2>
+    <div class="stats">
+      <div class="stat">OVR: <span id="ovr">60</span></div>
+      <div class="stat">Discipline: <span id="Discipline">40</span></div>
+      <div class="stat">Gym: <span id="Gym">40</span></div>
+      <div class="stat">Running: <span id="Running">40</span></div>
+      <div class="stat">Diet: <span id="Diet">40</span></div>
+      <div class="stat">Cold Showers: <span id="ColdShowers">40</span></div>
+      <div class="stat">Screen Time: <span id="ScreenTime">40</span></div>
+    </div>
+  </div>
+<p style="margin-top:10px; font-weight:bold; color:#0f9; font-size:1.2em;">What did you do today?</p>
+  <label><input type="checkbox" id="inputDiscipline"> Discipline</label>
+<label><input type="checkbox" id="inputGym"> Gym</label>
+<label><input type="checkbox" id="inputRunning"> Running</label>
+<label><input type="checkbox" id="inputDiet"> Diet</label>
+<label><input type="checkbox" id="inputColdShowers"> Cold Showers</label>
+<label><input type="checkbox" id="inputScreenTime"> Screen Time goal met</label>
+    <button onclick="checkIn()">Submit Check-In</button>
+  </div>
+
+  <!-- Streaks -->
+<div class="section">
+  <h2>Streaks 🔥</h2>
+  <div id="streakContainer"></div>
+</div>
+
+  <!-- Badges -->
+  <div class="section">
+    <h2>Badges</h2>
+    <div class="badges" id="badgeContainer"></div>
+  </div>
+
+  <!-- Progress Graph -->
+  <div class="section">
+    <h2>Progress</h2>
+    <canvas id="progressChart" width="500" height="200"></canvas>
+  </div>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  // Initialize stats
+  const stats = {
+  Discipline: 40,
+  Gym: 40,
+  Running: 40,
+  Diet: 40,
+  ColdShowers: 40,
+  ScreenTime: 40
+};
+let ovr = 60;
+
+let streaks = {
+  Discipline: 0,
+  Gym: 0,
+  Running: 0,
+  Diet: 0,
+  ColdShowers: 0,
+  ScreenTime: 0
+};
+
+
+  // Badge milestones
+  const badges = {
+    Gym: [5,10,25,50,100,200],
+    Running: [5,10,25,50,100,200],
+    ColdShowers: [5,10,25,50,100,200]
+  };
+  const earnedBadges = {};
+
+  // History for chart
+  const history = {
+    OVR: [],
+    Discipline: [],
+    Gym: [],
+    Running: [],
+    Diet: [],
+    ColdShowers: [],
+    ScreenTime: []
+  };
+
+  if (localStorage.getItem('stats')) {
+  Object.assign(stats, JSON.parse(localStorage.getItem('stats')));
+}
+
+if (localStorage.getItem('streaks')) {
+  streaks = JSON.parse(localStorage.getItem('streaks'));
+}
+
+if (localStorage.getItem('earnedBadges')) {
+  Object.assign(earnedBadges, JSON.parse(localStorage.getItem('earnedBadges')));
+}
+
+
+  function updateStatsUI() {
+    for (let key in stats) {
+      document.getElementById(key).textContent = Math.round(stats[key]);
+    }
+    document.getElementById('ovr').textContent = Math.round(ovr);
+    updateBadges();
+    updateChart();
+  }
+
+  function checkIn() {
+    
+  // DAILY CHECK
+  const lastCheckIn = localStorage.getItem('lastCheckIn');
+  const today = new Date().toDateString(); // e.g., "Mon Oct 28 2025"
+
+  if (lastCheckIn === today) {
+    alert("You have already checked in today!");
+    return; // stops the function if already checked in
+  }
+    const inputs = {
+  Discipline: document.getElementById('inputDiscipline').checked ? 1 : 0,
+  Gym: document.getElementById('inputGym').checked ? 1 : 0,
+  Running: document.getElementById('inputRunning').checked ? 1 : 0,
+  Diet: document.getElementById('inputDiet').checked ? 1 : 0,
+  ColdShowers: document.getElementById('inputColdShowers').checked ? 1 : 0,
+  ScreenTime: document.getElementById('inputScreenTime').checked ? 1 : 0
+};
+
+
+    const dailyCap = 100 / 150; // Example: X ÷ 150, scaled for simplicity
+    const streakMultiplier = 1.3; // simple fixed multiplier for demo
+
+    for (let key in stats) {
+  if (inputs[key] === 1) {
+    let change = 2 * streakMultiplier; // points for doing it
+    stats[key] += change;
+    streaks[key] += 1; // increase the streak by 1
+  } else {
+    stats[key] -= 1; // lose a point
+    streaks[key] = 0; // reset streak to 0
+  }
+
+  if (stats[key] < 0) stats[key] = 0;
+  if (stats[key] > 99) stats[key] = 99;
+
+  history[key].push(stats[key]);
+}
+
+
+    // Update OVR as average of stats + base 60
+    let sum = 0;
+    let count = 0;
+    for (let key in stats) { sum += stats[key]; count++; }
+    ovr = 60 + (sum / count - 40); // scaled to start at 60
+   if (ovr > 99) ovr = 99; // cap OVR
+    history.OVR.push(ovr);
+
+localStorage.setItem('lastCheckIn', new Date().toDateString());
+    updateStatsUI();
+  }
+
+
+  function updateBadges() {
+    const container = document.getElementById('badgeContainer');
+    container.innerHTML = '';
+    for (let category in badges) {
+      badges[category].forEach((milestone, i) => {
+        if (!earnedBadges[category]) earnedBadges[category] = [];
+        if (stats[category] >= milestone && !earnedBadges[category].includes(i)) {
+          earnedBadges[category].push(i);
+        }
+        if (earnedBadges[category].includes(i)) {
+          const colors = ['🪵','🪨','🥉','🥈','🥇','💎'];
+          const badgeDiv = document.createElement('div');
+          badgeDiv.className = 'badge';
+          badgeDiv.textContent = `${category}: ${colors[i]} (${milestone})`;
+          container.appendChild(badgeDiv);
+        }
+      });
+    }
+  }
+
+  // Chart.js setup
+  const ctx = document.getElementById('progressChart').getContext('2d');
+  const chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: Object.keys(stats).map((key,i) => ({
+        label: key,
+        data: history[key],
+        borderColor: `hsl(${i*60}, 70%, 50%)`,
+        fill: false
+      }))
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: true } },
+      scales: { y: { min: 0, max: 100 } }
+    }
+  });
+
+  function updateChart() {
+    chart.data.labels = history.OVR.map((_,i) => i+1);
+    chart.data.datasets.forEach((ds,key) => {
+      ds.data = history[Object.keys(stats)[key]];
+    });
+    chart.update();
+  }
+
+function updateStreaksUI() {
+  const container = document.getElementById('streakContainer');
+  container.innerHTML = ''; // clear previous streaks
+
+  for (let key in streaks) {
+    const div = document.createElement('div');
+    div.textContent = `${key} streak: ${streaks[key]} day${streaks[key] !== 1 ? 's' : ''} 🔥`;
+    container.appendChild(div);
+  }
+}
+
+
+history.OVR.push(ovr);
+localStorage.setItem('stats', JSON.stringify(stats));
+localStorage.setItem('streaks', JSON.stringify(streaks));
+localStorage.setItem('earnedBadges', JSON.stringify(earnedBadges));
+localStorage.setItem('lastCheckIn', new Date().toDateString());
+
+function updateStatsUI() {
+  for (let key in stats) {
+    document.getElementById(key).textContent = Math.round(stats[key]);
+  }
+  document.getElementById('ovr').textContent = Math.round(ovr);
+  updateBadges();
+  updateChart();
+  updateStreaksUI();
+  updateStatsUI();
+}
+</script>
+</body>
+</html>
